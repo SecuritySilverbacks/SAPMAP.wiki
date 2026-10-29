@@ -34,7 +34,7 @@ Install optional extras with `pip install pyjks hdbcli saprfclib` when you need 
 > It is recommended to use a virtual Python environment to avoid any dependency conflicts with other packages already installed on your machine. 
 
 ```bash
-git clone https://github.com/kloris/SAPMAP.git
+git clone https://github.com/SecuritySilverbacks/SAPMAP.git
 cd SAPMAP
 
 # Setup a virtual Python environment
