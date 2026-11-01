@@ -6,6 +6,9 @@ Two file-menu actions turn the live engagement state into deliverables.
 
 `File → Export Engagement Report` writes both formats to `loot/reports/sapmap_report_<ts>.{md,html}`.
 
+![Engagement report](images/engagement-report.jpg)
+*The self-contained HTML engagement report — an overall-risk hero strip and KPI cards summarising systems discovered and pwned, critical findings, trust chains, and recovered SecStore secrets.*
+
 The **HTML version** is the one to hand to management:
 - **Hero strip** — engagement title, generation timestamp, colour-coded `Overall risk` pill (CRITICAL when production is pwned, HIGH when any CRITICAL finding exists, MEDIUM on HIGH-only, LOW for clean, UNKNOWN on empty state). Pulsing dot anchors the eye.
 - **9 KPI cards** — systems / pwned / production-pwned / critical / trust-chains-to-PRD / accounts-created / ABAP SecStore / Java SecStore / SCC count, each with a coloured left-border by severity.

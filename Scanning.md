@@ -16,6 +16,9 @@ For each discovered system, SAPMAP automatically:
 4. Scans database ports (HANA 3XX13, MaxDB 7210, MSSQL 1433, Oracle 1521, DB2 50000)
 5. Enumerates clients via DIAG protocol
 
+![A completed fast scan](images/landscape-live.jpg)
+*A completed fast scan: two S/4HANA (ABAP) systems, a HANA database node, a SAProuter, and a Cloud Connector — each fingerprinted unauthenticated (SID, host, kernel, stack). The red node is a system that failed a gateway vulnerability check. (Lab IPs/hostnames redacted.)*
+
 ## Deep Scan
 
 Uses [SAPology](https://github.com/kloris/SAPology) for comprehensive port scanning, service fingerprinting, and vulnerability assessment including SSL/TLS checks, MS ACL testing, and CVE detection.

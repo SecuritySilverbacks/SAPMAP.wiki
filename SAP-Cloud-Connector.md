@@ -6,6 +6,9 @@ SAPMAP discovers, fingerprints, and exploits SAP Cloud Connector instances — t
 
 SCC nodes are discovered automatically during network scans (port 8443/TCP). SAPMAP fingerprints the version, TLS cipher, and server banner unauthenticated, and matches against a CVE bucket table to flag known vulnerable builds.
 
+![SAP Cloud Connector detail](images/scc-detail.jpg)
+*A discovered SAP Cloud Connector — admin UI, reachability, TLS fingerprint, and the subaccount/mappings and action panel, all fingerprinted unauthenticated. (Lab IP redacted.)*
+
 ## Right-Click Menu (SCC Node)
 
 | Action | Description |

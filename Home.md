@@ -12,6 +12,9 @@
 
 SAPMAP discovers SAP systems on a network, maps RFC connections between them, exploits gateway vulnerabilities and weak configurations, and charts lateral movement paths across the entire SAP landscape — all from an interactive web-based map.
 
+![A discovered SAP landscape in SAPMAP](images/landscape.jpg)
+*A SAP landscape mapped by SAPMAP — ABAP and HANA systems, a SAProuter, and a Cloud Connector, wired together by colour-coded RFC trust edges, with pwned nodes flagged. (Lab hostnames and IPs redacted.)*
+
 > ### ⚠️ Disclaimer — Use at your own risk
 >
 > SAPMAP implements **real, working exploits** against SAP systems. Running it against a system you do not own or do not have explicit written permission to test is **illegal** in most jurisdictions and may cause data loss, account lockouts, outages, and audit findings.

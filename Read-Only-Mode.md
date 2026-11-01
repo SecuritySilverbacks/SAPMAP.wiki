@@ -30,6 +30,9 @@ python3 sapmap.py --read-only --script scripts/scan_only.yaml # refuses if scrip
   actions that require an RFC login (Analyse User Capabilities,
   Retrieve Client Roles, Check Default Accounts)
 
+![Read-only mode](images/landscape.jpg)
+*Read-only mode: the green **READ-ONLY** pill sits beside the SAPMAP logo (top-left). Every destructive action is disabled, while discovery, vulnerability checks, chain analysis, and report export keep working.*
+
 ## What still works
 
 - All discovery: port scan, RFC_SYSTEM_INFO pre-auth leak, SAPControl
