@@ -3,6 +3,7 @@
 The web interface is a single-page application with an interactive SVG map.
 
 ![The SAPMAP web GUI](images/landscape-live.jpg)
+
 *The single-page web GUI: the interactive landscape map, the scan toolbar, the colour-coded trust-edge legend, and the live console. (Lab IPs/hostnames redacted.)*
 
 ## Map Interaction
