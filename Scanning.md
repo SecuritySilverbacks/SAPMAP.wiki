@@ -17,6 +17,7 @@ For each discovered system, SAPMAP automatically:
 5. Enumerates clients via DIAG protocol
 
 ![A completed fast scan](images/landscape-live.jpg)
+
 *A completed fast scan: two S/4HANA (ABAP) systems, a HANA database node, a SAProuter, and a Cloud Connector — each fingerprinted unauthenticated (SID, host, kernel, stack). The red node is a system that failed a gateway vulnerability check. (Lab IPs/hostnames redacted.)*
 
 ## Deep Scan
