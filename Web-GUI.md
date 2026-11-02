@@ -19,11 +19,13 @@ The web interface is a single-page application with an interactive SVG map.
 | **Ctrl+S** | Save state |
 
 ![System detail panel](images/node-detail.jpg)
+
 *Left-clicking a node opens its detail panel — SID, kernel, stack, per-instance ports, SNC posture, vulnerability flags, and the SCAN / VULNS / EXPLOIT / EXTRACT / MOVE action tabs. (Lab IP/hostname redacted.)*
 
 ## System Context Menu
 
 ![Node right-click context menu](images/context-menu.jpg)
+
 *Right-clicking a node opens its context menu — context-aware "Suggested next" actions plus the full Scanning / Exploitation / Business Impact / Settings surface. (Created-user name redacted.)*
 
 | Action | Description |
