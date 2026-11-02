@@ -1,6 +1,7 @@
 # Discovery & Enumeration
 
 ![System detail panel](images/node-detail.jpg)
+
 *A discovered system's detail panel — identity, per-instance ports, clients, SNC posture, and pre-auth vulnerability flags, all gathered without credentials. (Lab IP/hostname redacted.)*
 
 - **Network scanning** — Fast mode (dispatcher/gateway ports) and deep mode (full SAPology fingerprinting)
@@ -13,4 +14,5 @@
 - **Database detection** — Port fingerprinting for HANA, MaxDB, MSSQL, Oracle, DB2, Sybase ASE
 
 ![Session findings drawer](images/findings-drawer.jpg)
+
 *The session findings drawer collates every discovery and enumeration result — severity-filtered, SID-tagged, and annotated with MITRE ATT&CK technique IDs and remediation guidance. (Created-user names redacted.)*
