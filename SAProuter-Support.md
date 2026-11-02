@@ -3,6 +3,7 @@
 SAPMAP can reach SAP systems behind a SAP Router proxy. The SAProuter uses the NI (Network Interface) protocol to create TCP tunnels.
 
 ![A SAProuter node on the map](images/landscape-live.jpg)
+
 *A SAProuter node (`RD1`) discovered on the landscape alongside the SAP systems it fronts. (Lab IPs/hostnames redacted.)*
 
 ## Configuration
