@@ -62,7 +62,7 @@ Actions marked **⚠** are exploitation / destructive — they only run when the
 | `save_state` | `name` (optional) | Save the session to `states/<name>.sapmap` (auto-save path when name is omitted) |
 | `load_state` | `name` | Load a session file from `states/<name>.sapmap` |
 | `sleep` | `seconds` | Pause between steps |
-| `layout` | `mode` (`grid` / `radial` / `waterfall` / …) | Rearrange nodes on the map |
+| `layout` | `mode` (`circle` / `star` / `hierarchy` / `stack` / `rings` / `reset`) | Rearrange nodes on the map. `rings` = the [Defense-in-Depth Rings](Defense-in-Depth-Rings) layout (crown jewel centred, systems ringed by exploit distance) |
 
 ### Scanning & Detection
 
