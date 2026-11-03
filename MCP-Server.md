@@ -65,7 +65,7 @@ Opens a browser UI to browse tool schemas, call tools interactively, and inspect
 | `get_landscape` | Current landscape state — systems, findings, tasks |
 | `get_system_detail` | Detailed info for a specific SID |
 | `get_findings` | All security findings by severity |
-| `get_attack_chains` | RFC trust-chain attack path analysis |
+| `get_attack_chains` | RFC trust-chain attack path analysis — each chain's ordered `hops` carry a per-hop `method` / `severity` / `untested` (see [Kill-Chain Player](Kill-Chain-Player)) |
 | `save_state` | Save session to `.sapmap` file |
 | **System Management** | |
 | `add_system` | Add an SAP system to the map |

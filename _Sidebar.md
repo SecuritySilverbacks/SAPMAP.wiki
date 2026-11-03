@@ -7,6 +7,7 @@
 
 **Usage**
 - [Web GUI](Web-GUI)
+- [Kill-Chain Player](Kill-Chain-Player)
 - [Scanning](Scanning)
 - [Read-Only Mode](Read-Only-Mode)
 - [Loot Browser](Loot-Browser)

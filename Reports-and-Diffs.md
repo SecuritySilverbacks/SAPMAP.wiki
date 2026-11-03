@@ -15,6 +15,7 @@ The **HTML version** is the one to hand to management:
 - **9 KPI cards** — systems / pwned / production-pwned / critical / trust-chains-to-PRD / accounts-created / ABAP SecStore / Java SecStore / SCC count, each with a coloured left-border by severity.
 - **Inline SVG landscape map** — auto-grid layout (no external image), SAP nodes colour-coded by stack (ABAP blue, Java green, ABAP+JAVA purple, HANA red, SAProuter grey), Cloud Connectors as teal hexagons, ⚡ overlay on pwned, red halo on production, curved arrows for RFC trust edges (red for SAP_ALL, dashed for untested), legend in lower-right.
 - **CRITICAL + HIGH findings** as severity-bordered cards with description, detail, and a green-highlighted **Remediation** block.
+- **Kill-chain storyboard** — the highest-severity path rendered hop-by-hop as an inline SVG strip (each arrow coloured by per-hop severity, captioned with its technique, dashed for untested hops), opening the trust-chains section. The print-friendly counterpart of the GUI [Kill-Chain Player](Kill-Chain-Player).
 - **Trust-chains table** with `CRITICAL`/`HIGH`/`MEDIUM`/`LOW` coloured pills + `PRD` badges + narrative for the top 10.
 - **Landscape inventory** with PWNED + PRD badges per row, critical-count pill (red > 0, green = 0), and SCC nodes folded inline (no separate section).
 - **Recovered credentials** — passwords masked, source / verified pills.

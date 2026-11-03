@@ -224,6 +224,7 @@ Cloud Connector actions come in two flavours — `scc_*` operate against an SCC 
 | `impact_export` | `target`, `scenario` (optional) | Export impact data to CSV in `loot/bia/` |
 | `analyze_chains` | *(none)* | Discover RFC trust-chain escalation paths |
 | `highlight_chain` | `start` + `end` (SIDs), or `index` (0-based) | Highlight an attack chain on the map |
+| `play_chain` | `start` + `end` (SIDs), or `index` (0-based) | Replay an attack chain **hop-by-hop** in the [Kill-Chain Player](Kill-Chain-Player) (GUI only). See `scripts/killchain_demo.yaml` for a ready-to-run example |
 | `analyse_capabilities` | `target` | MITRE ATT&CK-style capability analysis on a pwned node |
 
 ### BTP — Cloud-Side (with a stored token)
