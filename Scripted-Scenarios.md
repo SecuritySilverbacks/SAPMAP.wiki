@@ -225,6 +225,7 @@ Cloud Connector actions come in two flavours — `scc_*` operate against an SCC 
 | `analyze_chains` | *(none)* | Discover RFC trust-chain escalation paths |
 | `highlight_chain` | `start` + `end` (SIDs), or `index` (0-based) | Highlight an attack chain on the map |
 | `play_chain` | `start` + `end` (SIDs), or `index` (0-based) | Replay an attack chain **hop-by-hop** in the [Kill-Chain Player](Kill-Chain-Player) (GUI only). See `scripts/killchain_demo.yaml` for a ready-to-run example |
+| `blast_radius` | `sid` + `mode` (`forward` / `inverse`) | Flood a node's reachable set in the [Blast Radius](Blast-Radius) view (GUI only) — `forward` = what it can reach, `inverse` = who can reach it |
 | `analyse_capabilities` | `target` | MITRE ATT&CK-style capability analysis on a pwned node |
 
 ### BTP — Cloud-Side (with a stored token)

@@ -8,6 +8,7 @@
 **Usage**
 - [Web GUI](Web-GUI)
 - [Kill-Chain Player](Kill-Chain-Player)
+- [Blast Radius](Blast-Radius)
 - [Scanning](Scanning)
 - [Read-Only Mode](Read-Only-Mode)
 - [Loot Browser](Loot-Browser)

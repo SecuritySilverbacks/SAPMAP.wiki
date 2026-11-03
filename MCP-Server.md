@@ -1,6 +1,6 @@
 # MCP Server
 
-SAPMAP includes a [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server that exposes SAPMAP's capabilities as 29 curated tool functions plus a generic passthrough, allowing LLM agents (Claude, GPT, etc.) to drive SAPMAP programmatically.  The MCP server runs as a separate process using stdio transport, connecting to SAPMAP's Bottle HTTP server over localhost.
+SAPMAP includes a [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server that exposes SAPMAP's capabilities as 30 curated tool functions plus a generic passthrough, allowing LLM agents (Claude, GPT, etc.) to drive SAPMAP programmatically.  The MCP server runs as a separate process using stdio transport, connecting to SAPMAP's Bottle HTTP server over localhost.
 
 ## Quick Start
 
@@ -57,7 +57,7 @@ npx @modelcontextprotocol/inspector python3 modules/mcp/sapmap_mcp_server.py --p
 
 Opens a browser UI to browse tool schemas, call tools interactively, and inspect JSON-RPC traffic.
 
-## Available Tools (29)
+## Available Tools (30)
 
 | Tool | Description |
 |------|-------------|
@@ -66,6 +66,7 @@ Opens a browser UI to browse tool schemas, call tools interactively, and inspect
 | `get_system_detail` | Detailed info for a specific SID |
 | `get_findings` | All security findings by severity |
 | `get_attack_chains` | RFC trust-chain attack path analysis — each chain's ordered `hops` carry a per-hop `method` / `severity` / `untested` (see [Kill-Chain Player](Kill-Chain-Player)) |
+| `get_blast_radius` | Flood one system's reachable set over the RFC/trust graph (`mode` `forward` = what it can reach, `inverse` = who can reach it) — nodes grouped into distance `rings` with per-node `hop` / `method` / `severity` / `via` (see [Blast Radius](Blast-Radius)) |
 | `save_state` | Save session to `.sapmap` file |
 | **System Management** | |
 | `add_system` | Add an SAP system to the map |
