@@ -1,6 +1,10 @@
 # SNC Support
 
-SAPMAP can leverage SNC for RFC connections. In order to do that, you need a key pair in form of a PSE file and the SAPCRYPTOLIB package from me.sap.com. When SNC for server-to-server RFC connections is configured on the target, you need a key pair that is trusted by the target. The safest way to get one is to steal `SAPSNCS.pse` from a pwned application server. Currently, only linux is supported.
+SAPMAP can leverage SNC for RFC connections. In order to do that, you need a key pair in form of a PSE file and the SAPCRYPTOLIB package from me.sap.com. When SNC for server-to-server RFC connections is configured on the target, you need a key pair that is trusted by the target. The safest way to get one is to steal `SAPSNCS.pse` from a pwned application server. Currently, only Linux is supported.
+
+> **"Linux" means the host running SAPMAP — not the target.** The one-OS constraint is about the machine SAPMAP runs on (where the SAPCRYPTOLIB and `SECUDIR` live); it says nothing about the target SAP system. SNC is negotiated on the wire, so SAPMAP speaks SNC to a target on **AIX, Windows, HP-UX, Linux, …** exactly the same way — there are no target-OS-specific steps. You only need SAPMAP itself to run on Linux.
+
+> **Scope: SNC applies to the RFC path only.** The plaintext-DIAG features (client enumeration, the DIAG login-screen scan) are **not** SNC-wrapped. On a target that enforces SNC for GUI logon (`snc/only_encrypted_gui=1`) those stay blocked regardless of your SNC config — that is the server correctly refusing cleartext, not a SAPMAP limitation. To read the client list on such a target, use the SNC-RFC path instead (e.g. `RFC_READ_TABLE` on `T000`).
 
 ## Installation
 
@@ -23,5 +27,6 @@ The same SNC gate applies to the password-spray **RFC fallback** (issue #106) th
 * Valid targets are only ABAP application servers.
 * Only supported in combination with `libsapnwrfc`.
 * No coexistance of SNC and non-SNC for an individual system. Either SNC exclusive or plain RFC.
-* Only Linux OS is currently supported.
+* SNC covers the **RFC** path only — not the plaintext-DIAG features (client enumeration, DIAG login-screen scan). See the scope note at the top.
+* Only Linux OS is currently supported **for the host running SAPMAP**. The target server's OS (AIX, Windows, …) is irrelevant — SNC is negotiated on the wire.
 * When establishing the connection, the flag `snc_sso=0` is set. This means that SNC only cryptographically secures the transport layer. Client authentication is left to application layer. I.e. you still need to have valid credentialy to connect to the target.
