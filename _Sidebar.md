@@ -29,6 +29,7 @@
 - [MYSAPSSO2 Ticket Forgery](MYSAPSSO2-Ticket-Forgery)
 - [SAProuter Support](SAProuter-Support)
 - [SNC Support](SNC-Support)
+- [SNC Posture](SNC-Posture)
 - [Secure Store Decryption](Secure-Store-Decryption)
 - [SAP Cloud Connector](SAP-Cloud-Connector)
 - [SAP BTP Integration](BTP-Integration)

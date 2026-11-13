@@ -28,7 +28,7 @@ SAPMAP discovers SAP systems on a network, maps RFC connections between them, ex
 
 - **New?** → [Installation](Installation) then [Launch & CLI Options](Launch-and-CLI-Options)
 - **Using it** → [Web GUI](Web-GUI) · [Scanning](Scanning) · [Read-Only Mode](Read-Only-Mode)
-- **Blue team** → [Detection & Defense](Detection-and-Defense)
+- **Blue team** → [Detection & Defense](Detection-and-Defense) · [SNC Posture](SNC-Posture)
 - **Automating** → [Scripted Scenarios](Scripted-Scenarios) · [MCP Server](MCP-Server)
 
 ## Capabilities at a glance

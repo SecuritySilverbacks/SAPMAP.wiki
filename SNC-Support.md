@@ -1,5 +1,7 @@
 # SNC Support
 
+> SAPMAP's **per-system SNC verdict** (does the target enforce SNC, is our identity accepted, is this box even reachable?) lives on its own page — see [SNC Posture](SNC-Posture). This page is the operator-side setup; that page is what we learned about the targets.
+
 SAPMAP can leverage SNC for RFC connections. In order to do that, you need a key pair in form of a PSE file and the SAPCRYPTOLIB package from me.sap.com. When SNC for server-to-server RFC connections is configured on the target, you need a key pair that is trusted by the target. The safest way to get one is to steal `SAPSNCS.pse` from a pwned application server. Currently, only Linux is supported.
 
 > **"Linux" means the host running SAPMAP — not the target.** The one-OS constraint is about the machine SAPMAP runs on (where the SAPCRYPTOLIB and `SECUDIR` live); it says nothing about the target SAP system. SNC is negotiated on the wire, so SAPMAP speaks SNC to a target on **AIX, Windows, HP-UX, Linux, …** exactly the same way — there are no target-OS-specific steps. You only need SAPMAP itself to run on Linux.
