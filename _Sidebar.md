@@ -12,6 +12,7 @@
 - [Defense-in-Depth Rings](Defense-in-Depth-Rings)
 - [Scanning](Scanning)
 - [Read-Only Mode](Read-Only-Mode)
+- [Lock Guardrail](Lock-Guardrail)
 - [Loot Browser](Loot-Browser)
 - [Reports & Diffs](Reports-and-Diffs)
 - [State Management](State-Management)
