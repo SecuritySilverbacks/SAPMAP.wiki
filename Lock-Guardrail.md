@@ -59,6 +59,11 @@ The matcher walks every canonical host a node answers on — node-level hostname
 
 **Removing a whitelist entry never unlocks anything** — that would bypass the recorded-reason invariant.  It only stops future auto-(re)locks.
 
+**Session rules vs permanent rules.**  Each whitelist entry lives in one of two places:
+
+- **Session** (default) — stored on `SAPMAPState`, written into the engagement's `.sapmap` when you save.  Disappears when you load a different engagement or start fresh without `--load`.
+- **Permanent / global** — also written to `states/.sapmap_lock_whitelist.json` (plain JSON, safe to inspect or edit), and merged into *every* state the application constructs.  Use permanent rules for your standing out-of-scope list (your lab's CIDRs, SAP's support domains, cloud providers you never want to touch) — they survive leaving and relaunching SAPMAP, independent of which engagement file you load.  In the GUI, tick **Make permanent across all SAPMAP sessions** next to the Add button.  Permanent rows render with a small `global` badge in the whitelist editor.
+
 **Auto-relock.**  The auto-lock funnel runs on *every* (re)discovery, not just the first one.  A host manually unlocked for a one-off action re-locks on the next scan if its canonical hosts still match a whitelist rule.  To make an unlock stick, remove the matching whitelist rule *and* unlock the host — the order is yours.
 
 ## Locking, unlocking, and the audit log
@@ -99,8 +104,12 @@ Eight actions in the [scripted scenarios](Scripted-Scenarios) runner:
 
 ```yaml
 # Pre-register two CIDRs + the SAP support DNS zone before any scan.
+# `scope: global` persists to states/.sapmap_lock_whitelist.json, so
+# the rule applies to every future launch without re-loading this
+# playbook.  Omit `scope` (or pass `session`) for a one-engagement rule.
 - action: lock_whitelist_add
   pattern: 192.0.2.0/24
+  scope: global
 - action: lock_whitelist_add
   pattern: 2001:db8::/32
 - action: lock_whitelist_add
@@ -131,7 +140,9 @@ Full action catalogue:
 | `lock_host` / `unlock_host` | SAP node SID | `reason`, `by` |
 | `lock_scc` / `unlock_scc` | SCC host (IP or hostname) | `reason`, `by` |
 | `lock_btp_subaccount` / `unlock_btp_subaccount` | Subaccount UUID | `reason`, `by` |
-| `lock_whitelist_add` / `lock_whitelist_remove` | — | `pattern` |
+| `lock_whitelist_add` / `lock_whitelist_remove` | — | `pattern`, `scope` |
+
+`scope` on the whitelist verbs is `session` (default), `global` (persistent across sessions, dotfile-backed), or `all` (session *and* the persistent dotfile).  The server defaults to `session` on **both** add and remove — a `remove` that must also strip the persistent copy needs an explicit `scope: 'all'` or `scope: 'global'`.  You can also use the shorthand `global: true` on either verb.  The GUI **Remove** button sends `scope: 'all'`.
 
 Every unlock verb requires a non-empty `reason` — a script with a blank reason fails the step, not the run.
 
@@ -148,7 +159,7 @@ The [MCP server](MCP-Server) exposes the guardrail as eight tools:
 | `unlock_scc_host(host, reason, by)` | — `reason` required |
 | `lock_btp_subaccount(uuid, reason, by)` | — UUID-keyed |
 | `unlock_btp_subaccount(uuid, reason, by)` | — `reason` required |
-| `lock_whitelist(action, pattern)` | — `action` is `'list'` (default) \| `'add'` \| `'remove'` |
+| `lock_whitelist(action, pattern, scope)` | — `action` is `'list'` (default) \| `'add'` \| `'remove'`; `scope` is `'session'` \| `'global'` \| `'all'` |
 
 `list_locked()` is safe to call from any agent, including a fully read-only session — it's a straight read over `SAPMAPState`.
 
