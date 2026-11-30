@@ -9,10 +9,12 @@ navigate the tree and download files directly.
 
 ```bash
 # On the SAPMAP host
-python3 sapmap.py --no-gui --host 0.0.0.0 --port 8080 --enable-loot-browser
+python3 sapmap.py --no-gui --host 0.0.0.0 --port 8080 --enable-loot-browser --auth
 
 # … prints a boxed banner with the per-run token, then continues normally
 ```
+
+Binding `--host 0.0.0.0` serves the loot browser (cleartext passwords, hashes, PII) to the network, so since PR #275 SAPMAP **fails closed** unless you add `--auth` (shown above) or, when the port is published to loopback only, `--insecure-no-auth`. See [Authentication](Read-Only-Mode#binding-beyond-loopback-now-fails-closed-issue-267). The safest option remains the SSH tunnel below, which needs neither flag.
 
 Open a browser to the SAPMAP host and use **File → Browse Loot** (the
 menu item only appears when the flag is on and the frontend has picked
@@ -54,11 +56,11 @@ ssh -L 8080:127.0.0.1:8080 you@jumphost \
 # Then open http://127.0.0.1:8080 locally
 ```
 
-Or bind to the LAN if you're inside a segmented network you trust:
+Or bind to the LAN if you're inside a segmented network you trust. A non-loopback bind requires authentication (PR #275 fails closed otherwise), so pair it with `--auth`:
 
 ```bash
 python3 sapmap.py --no-gui --host 0.0.0.0 --port 8080 \
-    --enable-loot-browser --read-only
+    --enable-loot-browser --read-only --auth
 ```
 
 ---

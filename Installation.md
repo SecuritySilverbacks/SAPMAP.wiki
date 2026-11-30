@@ -81,6 +81,12 @@ The wrapper auto-detects Linux vs macOS, arm64 vs x86-64, sets `--platform linux
 
 First build takes ~5–10 min (the `twofish` C extension is slow to compile inside `pyjks`).  Subsequent builds are cached and take seconds.  Skip the `docker build` line if you're pulling from GHCR — replace `sapmap:latest` at the end with `ghcr.io/securitysilverbacks/sapmap:latest`.
 
+> **Authentication is now required for the container (PR #275).** The image's entrypoint binds `--host 0.0.0.0` so the GUI is reachable from the host, which means SAPMAP would otherwise serve its full control surface unauthenticated. As of PR #275 it **fails closed** — you must append one of two trailing flags to the `docker run` command:
+> - `--auth` — gate the GUI behind HTTP Basic (a random password is printed at boot if `SAPMAP_AUTH_*` is unset). Use this whenever the port is reachable beyond the host, e.g. Linux `--network host`.
+> - `--insecure-no-auth` — accept the exposure *only* when you publish the port to loopback (`-p 127.0.0.1:8080:8080`), so nothing outside the host can reach it.
+>
+> See [Authentication](Read-Only-Mode#authentication---auth) for the full story.
+
 ```bash
 docker build -t sapmap:latest .
 
@@ -90,8 +96,10 @@ docker run --rm -it \
     --env SAPMAP_HOST_SDK_PATH=/opt/nwrfcsdk \
     --mount type=bind,source=$(pwd)/loot,target=/opt/sapmap/loot \
     --mount type=bind,source=$(pwd)/states,target=/opt/sapmap/states \
-    sapmap:latest
+    sapmap:latest --auth        # --network host is LAN-reachable → require auth
 ```
+
+The image ships without `python-pam`, so `--auth` uses the static backend: it prints a generated password for user `sapmap` at boot unless you set `SAPMAP_USER` / `SAPMAP_PASSWORD`.
 
 **Manual — macOS (Docker Desktop), including Apple Silicon:**
 
@@ -101,15 +109,15 @@ The SAP NW RFC SDK is Linux x86-64 only, so `--platform linux/amd64` is required
 docker build --platform linux/amd64 -t sapmap:latest .
 
 docker run --platform linux/amd64 --rm -it \
-    -p 8080:8080 \
+    -p 127.0.0.1:8080:8080 \
     --mount type=bind,source=$HOME/nwrfcsdk,target=/opt/nwrfcsdk,readonly \
     --env SAPMAP_HOST_SDK_PATH=$HOME/nwrfcsdk \
     --mount type=bind,source=$(pwd)/loot,target=/opt/sapmap/loot \
     --mount type=bind,source=$(pwd)/states,target=/opt/sapmap/states \
-    sapmap:latest
+    sapmap:latest --insecure-no-auth   # port published to loopback only
 ```
 
-Then open `http://127.0.0.1:8080` in your host browser.
+`-p 127.0.0.1:8080:8080` publishes the port to the host's loopback only (not the LAN), so `--insecure-no-auth` is safe here. Drop the `127.0.0.1:` prefix and the port is reachable from your whole network — in that case use `--auth` instead of `--insecure-no-auth`. Then open `http://127.0.0.1:8080` in your host browser.
 
 **Ephemeral vs. persistent — and why the Docker Desktop "Run" button doesn't work:**
 
@@ -180,7 +188,7 @@ docker exec <container-id> python3 -c \
 **Other notes:**
 
 - The image runs in `--browser` mode; `pywebview` cannot spawn a desktop window from inside a container.
-- The image binds to `0.0.0.0` inside the container.  With `--network host` on Linux that resolves to your real network interfaces — do **not** run this on an untrusted network.
+- The image binds to `0.0.0.0` inside the container.  With `--network host` on Linux that resolves to your real network interfaces — do **not** run this on an untrusted network. Since PR #275 this bind **fails closed**: the container refuses to start unless you append `--auth` (or `--insecure-no-auth` when the port is published to loopback only). See the note above.
 - Publishing a pre-built image to a registry is a follow-up (see issue tracker).
 
 ## SAP NW RFC SDK (alternative backend)

@@ -51,7 +51,7 @@ python3 sapmap.py --read-only --script scripts/scan_only.yaml # refuses if scrip
 
 ## Authentication (`--auth`)
 
-By default SAPMAP runs its GUI server with **no authentication**, bound to `127.0.0.1` — fine for the local pywebview window or an SSH tunnel.  When you serve SAPMAP to others over the network (the server-side scenario in [issue #40](https://github.com/SecuritySilverbacks/SAPMAP/issues/40)), pass `--auth` to gate the HTTP GUI behind **HTTP Basic authentication**.  `--auth` is strictly opt-in — without it nothing changes.
+By default SAPMAP runs its GUI server with **no authentication**, bound to `127.0.0.1` — fine for the local pywebview window or an SSH tunnel.  When you serve SAPMAP to others over the network (the server-side scenario in [issue #40](https://github.com/SecuritySilverbacks/SAPMAP/issues/40)), pass `--auth` to gate the HTTP GUI behind **HTTP Basic authentication**.  On a loopback bind `--auth` is strictly opt-in — without it nothing changes; binding beyond loopback, however, now *requires* either `--auth` or an explicit `--insecure-no-auth` or SAPMAP refuses to start (see [below](#binding-beyond-loopback-now-fails-closed-issue-267)).
 
 **Backends** (`SAPMAP_AUTH_BACKEND = pam | static | auto`, default `auto`):
 
@@ -78,6 +78,7 @@ By default SAPMAP runs its GUI server with **no authentication**, bound to `127.
 - Pair `--auth` with **`--browser`** (or a reverse proxy).  The embedded pywebview window cannot answer a Basic-auth prompt, so auth is for the browser / served-to-others scenario.
 - HTTP Basic is **cleartext** (base64, not encrypted).  Put **TLS** in front (reverse proxy) or keep the server on loopback / behind an SSH tunnel — otherwise a domain password is readable on the wire, and a scanner feeding failed logins into AD can lock out a colleague's account (the local lockout mitigates this; keep it below the AD threshold).
 - `--no-gui` (CLI scans) and the MCP stdio server are unaffected — `--auth` only wraps the HTTP GUI.
+- The per-user failed-login table is **bounded** (PR #276): a flood of unique usernames can't exhaust server memory, while a real attack on a known username still counts toward the lockout.
 
 ```bash
 # Domain-joined Linux host, served to the team over an SSH tunnel
@@ -85,6 +86,55 @@ export SAPMAP_AUTH_USERS="alice,bob@corp.example"
 python3 sapmap.py --auth --browser --host 127.0.0.1
 # colleagues: ssh -L 8080:127.0.0.1:<port> host, then browse http://localhost:8080
 ```
+
+### Binding beyond loopback now fails closed (issue #267)
+
+The `127.0.0.1` default is safe because only the local machine can reach it. The moment you bind `--host` to anything else — `0.0.0.0`, `::`, a LAN IP, or a hostname — SAPMAP would serve its **full control surface** (RFC, exploit, OS-exec, loot read-back) to whoever can reach the port. As of PR #275 SAPMAP **refuses to start** in that configuration unless you make the exposure an explicit choice, exiting with:
+
+```text
+[-] REFUSING to start: --host 0.0.0.0 binds beyond loopback with NO
+    authentication, which would serve SAPMAP's full control surface to
+    the network unauthenticated.
+[-] Choose one:
+[-]   • add --auth and configure SAPMAP_AUTH_* — recommended; or
+[-]   • keep --host 127.0.0.1 and reach it over an SSH tunnel; or
+[-]   • if the port is published to loopback only
+        (e.g. 'docker run -p 127.0.0.1:8080:8080'), pass --insecure-no-auth.
+```
+
+- **`--auth`** (recommended) — gate the GUI behind HTTP Basic as above.
+- **SSH tunnel** — keep `--host 127.0.0.1` and forward the port (`ssh -L …`); nothing is exposed.
+- **`--insecure-no-auth`** — the explicit "I accept the exposure" override. Only safe when the port is actually published to loopback (e.g. `docker run -p 127.0.0.1:8080:8080`, which maps the container's `0.0.0.0` bind to the host's loopback only) or sits behind a trusted tunnel. Binding a **routable** interface with this flag hands SAPMAP to anyone who can reach it.
+
+Loopback is detected by range (`127.0.0.0/8`, `::1`, and the name `localhost`), so `--host 127.0.0.2` is fine. A **hostname** that happens to resolve to loopback is deliberately *not* auto-allowed — the gate fails closed on the ambiguous case.
+
+### Cross-origin & DNS-rebinding guard (`SAPMAP_TRUSTED_ORIGINS`)
+
+Independently of `--auth`, PR #277 adds a same-origin guard on every state-changing request (`POST`/`PUT`/`DELETE`/`PATCH`; `GET`/`HEAD`/`OPTIONS` are never gated). It stops two attacks against an operator who browses a hostile page while SAPMAP is open:
+
+- **CSRF** — a cross-origin page cannot drive SAPMAP's write API using the operator's ambient session. A request whose `Origin`/`Referer` is present but does not match SAPMAP's own origin is refused with `403 {"error":"cross_origin_blocked"}`.
+- **DNS rebinding** — a state-changing request whose `Host` header is an untrusted **domain name** is refused with `403 {"error":"host_not_allowed"}`. An IP-literal `Host` (loopback or LAN) and `localhost` cannot be rebound, so they pass; a rebound attacker domain is blocked *before* a matching `Origin`==`Host` pair could fool the same-origin check.
+
+Non-browser clients — the scripting engine, the MCP server, `curl`, the embedded pywebview — send no `Origin` and reach SAPMAP at `127.0.0.1`, so they pass both checks untouched. The one configuration that needs action is **reaching SAPMAP by a custom hostname or through a Host-rewriting reverse proxy**: whitelist those origins so legitimate writes aren't blocked.
+
+```bash
+# Reverse proxy / custom hostname in front of SAPMAP. Comma-separated;
+# accepts full origins or bare host[:port]. Parsed once at startup.
+export SAPMAP_TRUSTED_ORIGINS="https://sapmap.internal, proxy.example:8443"
+python3 sapmap.py --auth --browser --host 0.0.0.0
+```
+
+### Hardening summary (Codex security review, 2026-11)
+
+The exposure gate and CSRF guard above landed alongside the rest of an external security-review backlog:
+
+| Fix | PR | What it does |
+|-----|----|--------------|
+| Fail-closed bind | #275 | Non-loopback `--host` without `--auth` refuses to start (above) |
+| CSRF + DNS-rebinding | #277 | Same-origin guard + `Host` allowlist on writes (above) |
+| State/loot permissions | #274 | `states/` & `loot/` created `0700`, files `0600`, process `umask 0o077` — secrets are no longer world-readable |
+| Imported-state hardening | #273 | Identifier fields in a loaded `.sapmap` are sanitised at the trust boundary, closing a stored-XSS class in the map UI |
+| Bounded login table | #276 | The Basic-auth failed-login table can't be grown without limit (above) |
 
 ## Enforcement layers
 

@@ -19,9 +19,12 @@ python3 sapmap.py --script scripts/demo_10kblaze.yaml  # Run scripted scenario w
 | `--sdk PATH` | Path to SAP NW RFC SDK lib directory |
 | `--sapology PATH` | Path to the SAPology checkout for Deep Scan (default: `../SAPology`) |
 | `--port PORT` | HTTP server port (0 = auto-select) |
+| `--host ADDR` | HTTP server bind address (default: `127.0.0.1`). Binding beyond loopback without `--auth` **fails closed** (see [Authentication](Read-Only-Mode#binding-beyond-loopback-now-fails-closed-issue-267)) |
 | `--script FILE` | Run a scripted scenario (YAML/JSON) with GUI visualization ([details](Scripted-Scenarios)) |
 | `--browser` | Force browser mode (skip pywebview) |
 | `--no-gui` | Server only — open browser manually |
+| `--auth` | Require HTTP Basic authentication on the GUI server (opt-in; PAM or static backend via `SAPMAP_AUTH_*`). See [Authentication](Read-Only-Mode#authentication---auth) |
+| `--insecure-no-auth` | Permit a non-loopback `--host` bind **without** `--auth` — the explicit "I accept the exposure" override (e.g. a loopback-published Docker port). See [Authentication](Read-Only-Mode#binding-beyond-loopback-now-fails-closed-issue-267) |
 | `--targets TARGETS` | Scan targets (CLI mode, implies --no-gui) |
 | `--fast` | Fast scan mode (default) |
 | `--deep` | Deep scan mode (full SAPology) |
