@@ -33,7 +33,7 @@ SAPMAP discovers SAP systems on a network, maps RFC connections between them, ex
 
 ## Capabilities at a glance
 
-Discovery & enumeration, default-account detection, gateway & config exploitation, [AutoPwn](AutoPwn) full-landscape convergence, local privilege escalation, SSH lateral movement, SOAP-RFC-over-HTTP for firewalled targets, MYSAPSSO2 ticket forgery, SAProuter & SNC transport, Secure Store (RSECTAB) decryption, SAP Cloud Connector & BTP pivots, data extraction & file browsing, a RanSAPware awareness PoC, Tier-3 evasion, and engagement reports with run diffs.
+Discovery & enumeration, default-account detection, gateway & config exploitation, [AutoPwn](AutoPwn) full-landscape convergence, local privilege escalation, SSH lateral movement, SOAP-RFC-over-HTTP for firewalled targets, MYSAPSSO2 ticket forgery, SAProuter & SNC transport, Secure Store (RSECTAB) decryption, SAP(Host)Control / Host-Agent OS-exec pivots, SAP Cloud Connector & BTP pivots, data extraction & file browsing, a RanSAPware awareness PoC, Tier-3 evasion, and engagement reports with run diffs.
 
 See the [Capabilities](Discovery-and-Enumeration) section in the sidebar for one page per feature.
 

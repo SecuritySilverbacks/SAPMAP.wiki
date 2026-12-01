@@ -32,6 +32,7 @@
 - [SNC Support](SNC-Support)
 - [SNC Posture](SNC-Posture)
 - [Secure Store Decryption](Secure-Store-Decryption)
+- [SAP(Host)Control / Host Agent](SAP-Host-Control)
 - [SAP Cloud Connector](SAP-Cloud-Connector)
 - [SAP BTP Integration](BTP-Integration)
 - [Data Extraction](Data-Extraction)
