@@ -6,6 +6,10 @@ Historically SAPMAP folded 1128/1129 onto whichever SAP SID happened to share th
 
 > The Host Agent entity lives outside `state.nodes` (like the [SAP Cloud Connector](SAP-Cloud-Connector) and [BTP](BTP-Integration) entities), so it is never swept up by SAP-node iterators, counts or a deep re-scan merge.
 
+![SAP Host Agent — map entity and detail panel](images/host-agent-detail.png)
+
+*A discovered SAP Host Agent as its own `⚙ HOST AGENT` map entity, wired to the co-located SAP systems it manages, alongside its detail panel: the 5-pip assessment bar, OS-exec-as-`sapadm` status, host-lock state and ATT&CK-tagged findings. (Synthetic lab values — on a plain discovery scan the agent confers nothing yet, so Exploit/Extract/Move stay dark until it is pwned.)*
+
 ## Discovery & Detection
 
 Host Agents are discovered automatically during both **Fast** and **Deep** ([Scanning](Scanning)) scans:
