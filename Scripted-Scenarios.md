@@ -75,6 +75,7 @@ Actions marked **⚠** are exploitation / destructive — they only run when the
 | `check_gw` | `target` | Check SAP Gateway SAPXPG unauth-RCE reachability (direct reginfo/secinfo abuse — SAP Note 1408081) |
 | `check_ms` | `target` | Check if MS internal port is unprotected (CVE-2020-6207) |
 | `check_cve_31324` | `target` | Check CVE-2025-31324 (VisualComposer JSP RCE) |
+| `check_cve_42884` | `target` | Check CVE-2025-42884 (AS Java EP PCM admin WS unauth JNDI injection; SAP Note 3660969) — non-destructive WSDL fetch + JNDI timing oracle |
 | `check_cve_6287` | `target` | Check CVE-2020-6287 (RECON) |
 | `check_cve_22536` | `target` | Check CVE-2022-22536 (ICMAD HTTP-smuggle) |
 | `check_default_creds` | `target` | Sequential DIAG probe of 16 vendor-default credentials across each client (sequential = lockout-safe) |
@@ -90,6 +91,7 @@ Actions marked **⚠** are exploitation / destructive — they only run when the
 | `check_all_ms` | *(none)* | Sweep MS betrusted |
 | `check_all_betrusted` | `attacker_ip` (`auto` = detect) | Sweep 10KBlaze full-chain reachability |
 | `check_all_cve_31324` | *(none)* | Sweep CVE-2025-31324 |
+| `check_all_cve_42884` | *(none)* | Sweep CVE-2025-42884 across every Java node |
 | `check_all_cve_6287` | *(none)* | Sweep CVE-2020-6287 (RECON) |
 | `check_all_cve_22536` | *(none)* | Sweep ICMAD |
 | `check_all_router_info` | *(none)* | Sweep CVE-2017-12636 on every SAProuter node |
@@ -104,9 +106,10 @@ Actions marked **⚠** are exploitation / destructive — they only run when the
 | `betrusted` | `target`, `attacker_ip` (`auto` = detect), `nilist_wait` (default: 30) | Inject attacker IP into GW trust list via MS betrusted |
 | `betrusted_chain` | `target`, `attacker_ip`, `nilist_wait`, `client` | Full 10KBlaze chain: betrusted → GW exploit → create user |
 | `create_user` | `target`, `method` (`gw_exploit` / `credentials`), `client` | Create a SAPMAP user with SAP_ALL on ABAP |
-| `create_user_java` | `target`, `method` (`auto` / `cve_31324` / `gw` / `sapcontrol`), plus SAPControl `sapcontrol_source_sid` + `sapcontrol_dest_name` when `method=sapcontrol` | Create a SAPMAP Java UME user |
+| `create_user_java` | `target`, `method` (`auto` / `cve_31324` / `cve_42884` / `gw` / `sapcontrol`), plus SAPControl `sapcontrol_source_sid` + `sapcontrol_dest_name` when `method=sapcontrol` | Create a SAPMAP Java UME user (`cve_42884` drops a JSP webshell via the EP PCM JNDI→RMI gadget first) |
 | `create_user_via_rfc` | `target` (source SID), `destination`, `target_sid` | Create a user on a remote system via a stored RFC destination |
 | `exploit_cve_31324` | `target`, `command` (default `whoami`) | Run a shell command via CVE-2025-31324 JSP shell |
+| `exploit_cve_42884` | `target`, `mode` (`dropshell` default / `command`), `command` (mode=command), `listener_host`, `listener_port` (JRMP endpoint the target dials back to) | CVE-2025-42884 (EP PCM JNDI→RMI): `dropshell` writes + verifies a JSP webshell for captured-output post-ex (Windows); `command` fires one blind OS command via the gadget |
 | `exploit_linux_lpe` (alias `exploit_copyfail`) | `target`, `command` (default `id`) | Run a command as root via the best viable Linux LPE (Copy Fail → Dirty Frag) |
 | `exploit_windows_lpe` | `target`, `command` (default `whoami`), `av_evasion` | Run a command as `NT AUTHORITY\SYSTEM` via the best viable Windows LPE |
 | `lpe` | `target`, `method` (optional) | ABAP LPE — assign SAP_ALL to the current user (SXPG / WebGUI RSBDCOS0 / BAPI) |
