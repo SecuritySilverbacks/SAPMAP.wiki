@@ -78,6 +78,9 @@ Actions marked **⚠** are exploitation / destructive — they only run when the
 | `check_cve_42884` | `target` | Check CVE-2025-42884 (AS Java EP PCM admin WS unauth JNDI injection; SAP Note 3660969) — non-destructive WSDL fetch + JNDI timing oracle |
 | `check_cve_6287` | `target` | Check CVE-2020-6287 (RECON) |
 | `check_cve_22536` | `target` | Check CVE-2022-22536 (ICMAD HTTP-smuggle) |
+| `check_wsrfc` | `target` | Pre-auth [WebSocket RFC](WebSocket-RFC) endpoint detection at `/sap/bc/rfc` on the ICM HTTP/HTTPS ports (TLS-autodetected; no credentials sent; transport-posture fact, issue #305) |
+| `check_all_wsrfc` | — | Landscape-wide sweep: probe every non-SAProuter node for a wsRFC endpoint |
+| `set_wsrfc_override` | `target`, `wsrfc_override` (bare path OR `ws[s]://…` URL; `-` or empty to clear) | Operator-pinned per-node wsRFC endpoint override; useful for reverse-proxy rewrites |
 | `check_default_creds` | `target` | Sequential DIAG probe of 16 vendor-default credentials across each client (sequential = lockout-safe) |
 | `check_snc` | `target` | Read `snc/enable` + `snc/data_protection/*` profile params |
 | `check_snc` | `target` | Read SNC configuration |

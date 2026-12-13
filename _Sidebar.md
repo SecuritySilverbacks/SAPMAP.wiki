@@ -35,6 +35,7 @@
 - [SAP(Host)Control / Host Agent](SAP-Host-Control)
 - [SAP Cloud Connector](SAP-Cloud-Connector)
 - [SAP BTP Integration](BTP-Integration)
+- [WebSocket RFC](WebSocket-RFC)
 - [Data Extraction](Data-Extraction)
 - [File Browser](File-Browser)
 - [RanSAPware PoC](RanSAPware-PoC)
