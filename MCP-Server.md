@@ -80,7 +80,7 @@ Opens a browser UI to browse tool schemas, call tools interactively, and inspect
 | `check_vulnerability` | Check specific CVEs (GW, MS, MS text/dump info leak, 31324, **42884** (AS Java EP PCM JNDI injection — `vuln="cve_2025_42884"` per-node / `vuln="all_cve_42884"` landscape), RECON, ICMAD).  Pass `vuln="ms_info"` (per-node) or `vuln="all_ms_info"` (landscape sweep) for the CVE-2026-120179 MS text/dump info disclosure (SAP Note 3830809; ACL config SAP Notes 1421005 / 2696233).  Pass `vuln="wsrfc"` (per-node) or `vuln="all_wsrfc"` (landscape) for the [WebSocket RFC](WebSocket-RFC) transport-posture check at `/sap/bc/rfc` (issue #305 — not a vulnerability, a transport-reachability fact). |
 | **Exploitation** | |
 | `exploit` | Execute exploitation actions (requires `confirm: true`) |
-| `exec_command` | OS command execution on pwned systems |
+| `exec_command` | OS command execution on pwned systems.  `method=` picks the channel: `gateway`, `sxpg`, `cve_31324`, `cve_42884`, `sapcontrol`, `soap_rfc`, or (issue #305 PR 3) `wsrfc` — SXPG routed over [WebSocket RFC](WebSocket-RFC) on `/sap/bc/rfc` for firewalled targets where neither CPIC nor SOAP-RFC are reachable. |
 | `autopwn` | Full convergence loop — scan → exploit → propagate |
 | **RFC & Lateral Movement** | |
 | `manage_rfcs` | RFC destination discovery, testing, propagation |

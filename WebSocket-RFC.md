@@ -108,13 +108,27 @@ The existing `check_vulnerability` MCP tool gains two keys:
 - `check_vulnerability(sid="S4H", vuln="wsrfc")` → per-system probe
 - `check_vulnerability(sid="", vuln="all_wsrfc")` → landscape sweep
 
-And `configure_system` gains a `wsrfc_override` kwarg with the same `"-"` clear-sentinel pattern as `gw_source_ip` and `snc_partnername`:
+And `configure_system` gains a `wsrfc_override` kwarg with the same `"-"` clear-sentinel pattern as `gw_source_ip` and `snc_partnername`, plus a `wsrfc_tls_verify` toggle:
 
 ```python
 configure_system(sid="S4H", wsrfc_override="wss://proxy.example.com:443/sap/bc/rfc")
-# Clear:
+# Toggle TLS cert verification for a lab target with a self-signed cert:
+configure_system(sid="S4H", wsrfc_tls_verify="false")
+# Clear the override:
 configure_system(sid="S4H", wsrfc_override="-")
 ```
+
+### Running OS commands over wsRFC
+
+Once a node has a confirmed `/sap/bc/rfc` endpoint AND a verified ABAP credential, the `exec_command` tool can route SXPG over it:
+
+```python
+exec_command(sid="S4H", cmdline="whoami", method="wsrfc", confirm=True)
+```
+
+`method="wsrfc"` runs `SXPG_STEP_XPG_START` — the same FM `method="sxpg"` uses — but transports it over WebSocket RFC instead of the classic 33NN gateway. Same SAL footprint as the gateway-port SXPG path (it IS the same FM, just a different wire). Works on firewalled Java-only boxes where neither CPIC nor SOAP-RFC are reachable but the ICM is.
+
+The dispatcher also auto-prefers wsRFC on `method="sxpg"` when the gateway port is unreachable from the SAPMAP host — so a scripted `sxpg` call transparently falls through to wsRFC on such a target without any code change.
 
 ## Engagement report
 
