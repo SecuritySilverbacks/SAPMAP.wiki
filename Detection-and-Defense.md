@@ -8,7 +8,7 @@
 |---|---|---|
 | Gateway SAPXPG OS exec (CVE-2019-0330) | **1408081** (also 1421005, 821875) | Unauth gateway-registered server abuse (`gw/sec_info`, `gw/reg_info`) |
 | Message Server betrusted (CVE-2020-6207) | **2890213** | Unauth internal MS port abuse / ACL bypass |
-| Message Server text/dump info disclosure | **1421005** + **2696233** | `ms/acl_info` (internal 36NN) + `ms/HTTP/acl_info` (81NN) — closes `/msgserver/text/dump` + `/msgserver/text/logon` to anonymous callers |
+| Message Server text/dump info disclosure (CVE-2026-120179) | **3830809** (ACL config: **1421005** + **2696233**) | `ms/acl_info` (internal 36NN) + `ms/HTTP/acl_info` (81NN) — closes `/msgserver/text/dump` + `/msgserver/text/logon` to anonymous callers |
 | MS ASCS_GW rogue registration (CVE-2026-58240) | **3759472** | Unauth `ASCS_GW_LOGON` opcode 82 write — kernel binary patch, no workaround |
 | VisualComposer JSP webshell (CVE-2025-31324) | **3594142** | Unauth file upload via `/developmentserver/metadatauploader` |
 | RECON Java LM Wizard (CVE-2020-6287) | **2934135** (FAQ 2948106) | Unauth Java admin user creation via `/CTCWebService/CTCWebServiceBean` |

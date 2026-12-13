@@ -77,7 +77,7 @@ Opens a browser UI to browse tool schemas, call tools interactively, and inspect
 | `probe_system` | Probe a system (RFC info, clients, SNC, ports) |
 | `check_default_credentials` | Test 16 default SAP credentials |
 | **Vulnerability Checking** | |
-| `check_vulnerability` | Check specific CVEs (GW, MS, MS text/dump info leak, 31324, **42884** (AS Java EP PCM JNDI injection — `vuln="cve_2025_42884"` per-node / `vuln="all_cve_42884"` landscape), RECON, ICMAD).  Pass `vuln="ms_info"` (per-node) or `vuln="all_ms_info"` (landscape sweep) for the SAP Notes 1421005 / 2696233 MS info disclosure |
+| `check_vulnerability` | Check specific CVEs (GW, MS, MS text/dump info leak, 31324, **42884** (AS Java EP PCM JNDI injection — `vuln="cve_2025_42884"` per-node / `vuln="all_cve_42884"` landscape), RECON, ICMAD).  Pass `vuln="ms_info"` (per-node) or `vuln="all_ms_info"` (landscape sweep) for the CVE-2026-120179 MS text/dump info disclosure (SAP Note 3830809; ACL config SAP Notes 1421005 / 2696233) |
 | **Exploitation** | |
 | `exploit` | Execute exploitation actions (requires `confirm: true`) |
 | `exec_command` | OS command execution on pwned systems |

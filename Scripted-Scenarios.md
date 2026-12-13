@@ -84,7 +84,7 @@ Actions marked **⚠** are exploitation / destructive — they only run when the
 | `enum_clients` | `target` | DIAG-based enumeration of visible SAP clients |
 | `client_roles` | `target` | Read T000 client roles table |
 | `check_router_info` | `target` | CVE-2017-12636 / ROUTER_ADM info leak probe on a SAProuter node |
-| `check_ms_info_disclosure` | `target` | MS text/dump info leak probe (unauth HTTP on 81NN — dumps `ms/*` profile + kernel PL / Git hash when `ms/acl_info` unset; SAP Notes 1421005 / 2696233) |
+| `check_ms_info_disclosure` | `target` | CVE-2026-120179 — MS text/dump info leak probe (unauth HTTP on 81NN — dumps `ms/*` profile + kernel PL / Git hash when `ms/acl_info` unset; SAP Note 3830809; ACL config SAP Notes 1421005 / 2696233) |
 | `check_linux_lpe` (alias `check_copyfail`) | `target` | Probe Copy Fail + Dirty Frag root-LPE viability |
 | `check_windows_lpe` | `target` | Probe EfsPotato / GodPotato / MiniPlasma SYSTEM-LPE viability |
 | `check_all_gw` | *(none)* | Sweep GW vulnerability across every node |
@@ -95,7 +95,7 @@ Actions marked **⚠** are exploitation / destructive — they only run when the
 | `check_all_cve_6287` | *(none)* | Sweep CVE-2020-6287 (RECON) |
 | `check_all_cve_22536` | *(none)* | Sweep ICMAD |
 | `check_all_router_info` | *(none)* | Sweep CVE-2017-12636 on every SAProuter node |
-| `check_all_ms_info_disclosure` | *(none)* | Sweep MS text/dump info leak across every non-Java non-SAProuter node |
+| `check_all_ms_info_disclosure` | *(none)* | Sweep MS text/dump info leak (CVE-2026-120179) across every non-Java non-SAProuter node |
 | `check_all_snc` | *(none)* | Sweep SNC config |
 | `check_all_vulns` | *(none)* | Meta-sweep: every vuln check across the landscape |
 
