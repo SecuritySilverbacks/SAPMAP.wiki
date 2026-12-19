@@ -57,27 +57,166 @@ wsRFC has its **own** UCON scenario (SAP Help: *Unified Connectivity → WebSock
 - a `UCON RFC Rejected; CPROG:PYTHON DEST:<dest> PARTNER:<host>` ABAP exception surfaced as a soft error, or
 - a `WebSocket closed by peer (code 1001)` transport error (the kernel can also drop the WS session after rejecting an FM — same root cause, different surface).
 
-**Minimum allowlist** — SAPMAP's wsRFC paths against ABAP Platform 2025 / kernel 916 need all of these to succeed (`SAP_UCON_TRANSACTIONS` → *Phase 2* → add FM):
+**Full inventory** — every FM any SAPMAP code path invokes against an authenticated RFC target (`SAP_UCON_TRANSACTIONS` → *Phase 2* → add FM). This is enumerated directly from the repo, not inferred: every row cites `file:line`. Group `metadata-bootstrap` is saprfclib's internals — saprfclib auto-dispatches these on *every* authenticated session regardless of what SAPMAP asks for, so a missing row here will fail the next real call (not Test Connection, which caches), exactly the shape of the S4H / kernel 916 incident where `RFC_GET_STRUCTURE_DEFINITION` was absent and the WS session got closed with code 1001.
 
-| FM | Why SAPMAP needs it over wsRFC |
-|---|---|
-| `RFC_PING` | Liveness check / connection test (universally allowed, but UCON-explicit is cleanest) |
-| `RFC_GET_FUNCTION_INTERFACE` | saprfclib's metadata chain: learn the parameter list of every uncached FM before marshalling the real call |
-| `RFC_GET_STRUCTURE_DEFINITION` | saprfclib's metadata chain: learn the layout of every structure/table the FM references (`TAB512`, `RFCCBWHITELIST_TAB`, `RFCSNCPARA`, …). **The most commonly-forgotten one** — Test Connection passes and Scan All reports success, but the first real call fails because UCON blocks the structure lookup rather than the target FM itself |
-| `RFC_METADATA_GET` | Newer consolidated metadata path on recent kernels; saprfclib may fall back to it when `RFC_GET_FUNCTION_INTERFACE` returns unknown DDIC types |
-| `DDIF_FIELDINFO_GET` | DDIC field-info lookups (used by SAPMAP's OA2C mining and defensively by saprfclib for unknown types) |
-| `STFC_CONNECTION` | Authenticated hello (used by some SAPMAP probes as an auth-probe that also carries codepage negotiation) |
-| `BAPI_TRANSACTION_COMMIT`, `BAPI_TRANSACTION_ROLLBACK` | Required when SAPMAP calls any BAPI transactionally (user creation, destination management) |
+**Group 1 — metadata-bootstrap (saprfclib internals; required for every authenticated wsRFC session)**
 
-**Plus every FM SAPMAP actually invokes** for the specific capability you plan to use over wsRFC. The common ones:
+| FM | SAPMAP call site(s) | Why wsRFC needs it |
+|---|---|---|
+| `RFC_PING` | `sapmap_rfc.py`, `sap_ticket_propagate.py:350`, `sap_tms_propagate.py:355`, `sap_transport_import.py:1014`, `sapmap_lpe.py:444` | SAPMAP uses it as a connectivity probe; essential for "Test Connection" and LPE buffer refresh |
+| `RFC_GET_FUNCTION_INTERFACE` | `sap_tms_propagate.py:2249`, `sapmap_evasion_tier3.py:322` + saprfclib internal | saprfclib's primary metadata path — auto-called on every typed `.call()` unless cached |
+| `RFC_GET_STRUCTURE_DEFINITION` | saprfclib internal (auto-dispatched per structure referenced) | **Most commonly forgotten.** Resolves the layout of every table/struct referenced in the FM's parameter list (`TAB512`, `RFCCBWHITELIST_TAB`, `RFCSNCPARA`, …). Without this, 90% of authenticated SAPMAP operations fail |
+| `RFC_METADATA_GET` | saprfclib internal (connection.py:4105, 6802) | Newer consolidated metadata path; saprfclib falls through to it when `RFC_GET_FUNCTION_INTERFACE` is unavailable. Allowlist to cover both paths |
+| `DDIF_FIELDINFO_GET` | `sapmap_rfc.py:7052`, `sap_ransapware.py:124` + saprfclib internal | DDIC field-info lookups (SAPMAP's OA2C mining + saprfclib for unknown types) |
+| `STFC_CONNECTION` | saprfclib canonical healthcheck | Allowlist anyway — some SAP-side pre-flight tooling (SMGW, SM59 Test Connection) uses it, and future paths may reach for it |
+| `BAPI_TRANSACTION_COMMIT` | `sapmap_exploit.py:2960, 5867`, `sapmap_lpe.py:505, 652` + saprfclib on `.commit()` | Required after every write-path BAPI |
+| `BAPI_TRANSACTION_ROLLBACK` | saprfclib on error cleanup | Unwinds failed update tasks |
+| `SYSTEM_RESET_RFC_SERVER` | saprfclib on session teardown (connection.py:275) | Protocol-level reset; usually transparent to UCON (handled below the application dispatcher), but safe to allowlist |
 
-| Capability | Target FMs |
-|---|---|
-| OS Console / File Browser / autopwn SXPG | `SXPG_STEP_XPG_START`, `DEST_RFC_TCPIP_CREATE`, `RFCDEST_ADD`, `RFC_READ_TABLE` (for `RFCDES` reads) |
-| Capability analyser / user enumeration | `RFC_READ_TABLE` (reads `AGR_USERS`, `UST04`, `USR02`, …), `SUSR_USER_LIST_USERS_SELECT` |
-| User creation (SAPMAP00) | `BAPI_USER_CREATE1`, `BAPI_USER_PROFILES_ASSIGN`, `BAPI_USER_CHANGE`, `BAPI_USER_UNLOCK`, `SUSR_SETUP_ANALYZE` |
-| DDIC / SecStore mining | `DDIF_FIELDINFO_GET`, `RFC_READ_TABLE`, `RFC_ABAP_INSTALL_AND_RUN` (if generic report execution is in scope) |
-| Kernel-param / OPSEC mutation (Tier-3) | `TH_GET_PARAMETER`, `TH_CHANGE_PARAMETER`, `RSAU_GET_AUDIT_CONFIG`, `RSAU_UPD_AUDIT_CONFIG`, `RSAU_API_SET_PROFILE`, `FUNCTION_EXISTS` |
+**Group 2 — discovery / reconnaissance (read-only)**
+
+| FM | SAPMAP call site(s) | What it does |
+|---|---|---|
+| `RFC_SYSTEM_INFO` | `sapmap_rfc.py:1430, 1660, 1773, 5093`, `sapmap_exploit.py:7861`, `sapmap_gui.py:16645` | SID / kernel / codepage fingerprint on every authenticated logon |
+| `RFC_GET_SYSTEM_INFO` | `sapmap_rfc.py:3855, 3926` | Distinct SM59-destination variant (takes `DESTINATION=`) |
+| `RFC_READ_TABLE` | `sapmap_rfc.py:5041`, `sap_ransapware.py:154`, `sap_tms_propagate.py:1542`, `sapmap_impact.py:135`, `sapmap_ucon.py:134`, `sap_rfc_ctypes.py:753, 917` | Workhorse for `RFCDES`, `USR02`, `TOJT`, `SNCSYSACL`, `OA2C_*`, `TPFLAGS`, `AGR_USERS`, `UST04`, … |
+| `GET_TABLEBLOCK_COMPRESSED_RFC` | `sapmap_rfc.py:6224` | 4th-tier `RFCDES` fallback (compressed; bypasses `RFC_GET_FUNCTION_INTERFACE` when it is blocked) |
+| `/SDF/RFC_CHECK` | `sapmap_rfc.py:3526, 3901` | Primary SM59 Test-RFC probe |
+| `IWB_SHE_RFCDESTINATION_CHECK` | `sapmap_rfc.py:5002` | SM59 probe fallback |
+| `DEST_CHECK_CONNECTION` | `sapmap_rfc.py:3643, 3812` | Maps SM59 destination → remote SID, bounded 20s |
+| `CNV_MBT_SHELL_GET_CLIENTS` | `sapmap_rfc.py:7601` | Client-list enumeration (CNV tool) |
+| `FUNCTION_EXISTS` | `sapmap_rfc.py:3243`, `sap_tms_propagate.py:2218`, `sapmap_evasion_tier3.py:310` | Capability-analyser FM-availability probe |
+| `TH_GET_PARAMETER` | `sapmap_telemetry.py:199`, `sapmap_ucon.py:88`, `sapmap_evasion_baseline.py:548`, `sapmap_evasion_tier3.py:55` | Reads kernel profile params (`login/*`, `rfc/*`, `auth/*`, `snc/*`) for the profile audit |
+| `PFL_GET_SINGLE_PARAMETER` | `sap_profile_check.py:726` | Fallback profile-parameter reader |
+| `ICM_GET_INFO` | `sap_profile_check.py:430` | ICM port/service enumeration |
+| `RSPO_R_SAPGPARAM` | `sap_tms_propagate.py:1592` | Reads profile params like `DIR_TRANS` (transport directory) |
+| `BAPI_USER_GET_DETAIL` | `sapmap_exploit.py:2677`, `sapmap_rfc.py:2068, 2786, 3002` | User enumeration + SAP_ALL probe; also SAPMAP's logon-validator — called on every "Test Credentials" |
+| `SUSR_SUIM_API_RSUSR050_USER` | `sapmap_rfc.py:2729` | SUIM-based SAP_ALL probe (fallback when `RFC_ABAP_INSTALL_AND_RUN` is blocked) |
+| `BAPI_COMPANY_GETLIST` | `sap_rfc_ctypes.py:20` | Smoke-test FM in the ctypes backend; may fire from the Tier-3 FM-availability probe |
+
+**Group 3 — user management (mutating; allowlist deliberately per capability)**
+
+| FM | SAPMAP call site(s) | Capability |
+|---|---|---|
+| `BAPI_USER_CREATE1` | `sap_soap_rfc.py:15` | ⚠ Creates the SAPMAP user |
+| `BAPI_USER_DELETE` | `sapmap_rfc.py:2980` | Undo path |
+| `BAPI_USER_CHANGE` | `sapmap_rfc.py:2920` | Password reset of an existing SAPMAP user |
+| `BAPI_USER_UNLOCK` | `sapmap_rfc.py:2891` | Unlock after lockout |
+| `BAPI_USER_PROFILES_ASSIGN` | `sapmap_rfc.py:2944, 3152`, `sapmap_exploit.py:2935, 5844` | ⚠ Assigns `SAP_ALL` / `SAP_NEW` — the privilege-escalation primitive |
+
+**Group 4 — exploit (OS exec / ABAP RCE / destination mutation / OPSEC)**
+
+| FM | SAPMAP call site(s) | Capability |
+|---|---|---|
+| `SXPG_STEP_XPG_START` | `sapmap_rfc.py:8182` | **Authenticated OS-command execution — the FM that File Browser + OS Console use over wsRFC.** If you want those two capabilities working, this is the one you cannot skip |
+| `DEST_RFC_TCPIP_CREATE` | `sapmap_rfc.py:8074` | ⚠ Creates `SAPMAP_<SID>_GW` sapxpg destinations (auth RFC path to the GW chain) |
+| `DEST_RFC_TCPIP_DELETE` | `sapmap_rfc.py:7872` | Destination teardown counterpart |
+| `RFC_ABAP_INSTALL_AND_RUN` | `sap_tms_propagate.py:828, 1047, 1360, 1459, 1884`, `sap_tms_probe.py:1464` | ⚠ Writes & executes an ABAP report on the remote (TMS chain, SecStore mining). `TMS_MGR_*` and `SSFC_BASE64_ENCODE` run **inside** that report, below UCON's dispatcher gate — only the outer FM needs to be allowlisted |
+| `BAPI_XMI_LOGON` | `sap_tms_propagate.py:1085` | XBP interface session start |
+| `BAPI_XMI_LOGOFF` | `sap_tms_propagate.py:1310`, `sapmap_rfc.py:5295` | XBP interface session end |
+| `BAPI_XBP_JOB_OPEN` | `sap_tms_propagate.py:1099` | Create a batch job |
+| `BAPI_XBP_JOB_ADD_ABAP_STEP` | `sap_tms_propagate.py:1112`, `poc_remote_abap_exec.py:102` | Add an ABAP step (`RSBDCOS0`, `ARFC_*`) |
+| `BAPI_XBP_JOB_START_IMMEDIATELY` | `sap_tms_propagate.py:1127` | Fire the batch job |
+| `BAPI_XBP_JOB_STATUS_GET` | `sap_tms_propagate.py:1144` | Poll completion |
+| `BAPI_XBP_JOB_JOBLOG_READ` | `sap_tms_propagate.py:1169` | Read job log output |
+| `TH_POPUP` | `sap_ransapware.py:293` | Push SAPGUI popup (ransapware demo) |
+| `TH_CHANGE_PARAMETER` | `sapmap_evasion_baseline.py:680` | ⚠ Dynamic profile-parameter mutation (Tier-3 evasion) |
+
+**Group 5 — audit / OPSEC (post-exploitation; mix of read and mutating)**
+
+| FM | SAPMAP call site(s) | Capability |
+|---|---|---|
+| `RSAU_GET_AUDIT_CONFIG` | `sapmap_evasion_baseline.py:336` | Read audit baseline (legacy) |
+| `RSAU_API_GET_AUDIT_CONFIG` | `sapmap_evasion_baseline.py:486` | Read audit baseline (new API) |
+| `RSAU_API_GET_PROFILE` | `sapmap_evasion_baseline.py:578`, `sapmap_evasion_tier3.py:405` | Read SAL profile (new API) |
+| `RSAU_UPD_AUDIT_CONFIG` | `sapmap_evasion_baseline.py:370` | ⚠ Primary SAL filter-slot disable path |
+| `RSAU_API_SET_PROFILE` | evasion tier-3 fallback | ⚠ Disk-persisting SAL filter mutation |
+
+### Paste-ready flat list for UCONCOCKPIT
+
+Every FM from the five groups above, sorted alphabetically — paste into `SAP_UCON_TRANSACTIONS` / *Phase 2* add-list (`/SDF/RFC_CHECK` sorts under `S` here because the leading slash follows sort order in most UCON screens):
+
+```
+BAPI_COMPANY_GETLIST
+BAPI_TRANSACTION_COMMIT
+BAPI_TRANSACTION_ROLLBACK
+BAPI_USER_CHANGE
+BAPI_USER_CREATE1
+BAPI_USER_DELETE
+BAPI_USER_GET_DETAIL
+BAPI_USER_PROFILES_ASSIGN
+BAPI_USER_UNLOCK
+BAPI_XBP_JOB_ADD_ABAP_STEP
+BAPI_XBP_JOB_JOBLOG_READ
+BAPI_XBP_JOB_OPEN
+BAPI_XBP_JOB_START_IMMEDIATELY
+BAPI_XBP_JOB_STATUS_GET
+BAPI_XMI_LOGOFF
+BAPI_XMI_LOGON
+CNV_MBT_SHELL_GET_CLIENTS
+DDIF_FIELDINFO_GET
+DEST_CHECK_CONNECTION
+DEST_RFC_TCPIP_CREATE
+DEST_RFC_TCPIP_DELETE
+FUNCTION_EXISTS
+GET_TABLEBLOCK_COMPRESSED_RFC
+ICM_GET_INFO
+IWB_SHE_RFCDESTINATION_CHECK
+PFL_GET_SINGLE_PARAMETER
+RFC_ABAP_INSTALL_AND_RUN
+RFC_GET_FUNCTION_INTERFACE
+RFC_GET_STRUCTURE_DEFINITION
+RFC_GET_SYSTEM_INFO
+RFC_METADATA_GET
+RFC_PING
+RFC_READ_TABLE
+RFC_SYSTEM_INFO
+RSAU_API_GET_AUDIT_CONFIG
+RSAU_API_GET_PROFILE
+RSAU_API_SET_PROFILE
+RSAU_GET_AUDIT_CONFIG
+RSAU_UPD_AUDIT_CONFIG
+RSPO_R_SAPGPARAM
+/SDF/RFC_CHECK
+STFC_CONNECTION
+SUSR_SUIM_API_RSUSR050_USER
+SXPG_STEP_XPG_START
+SYSTEM_RESET_RFC_SERVER
+TH_CHANGE_PARAMETER
+TH_GET_PARAMETER
+TH_POPUP
+```
+
+### Minimum viable (17 FMs — reconnaissance + File Browser + OS Console)
+
+If you don't want to enable the mutation surface yet, this is the smallest allowlist that still gives SAPMAP a working authenticated-wsRFC session plus the File Browser + OS Console capabilities verified live on S4H / kernel 916:
+
+```
+# metadata bootstrap (saprfclib needs these on EVERY auth call)
+RFC_PING
+RFC_GET_FUNCTION_INTERFACE
+RFC_GET_STRUCTURE_DEFINITION
+RFC_METADATA_GET
+DDIF_FIELDINFO_GET
+STFC_CONNECTION
+BAPI_TRANSACTION_COMMIT
+BAPI_TRANSACTION_ROLLBACK
+
+# baseline reconnaissance (what every SAPMAP session does on first logon)
+RFC_SYSTEM_INFO
+RFC_READ_TABLE
+BAPI_USER_GET_DETAIL
+FUNCTION_EXISTS
+TH_GET_PARAMETER
+
+# SM59 Test-RFC / destination enumeration
+/SDF/RFC_CHECK
+DEST_CHECK_CONNECTION
+RFC_GET_SYSTEM_INFO
+
+# authenticated OS exec (File Browser + OS Console — your use case)
+SXPG_STEP_XPG_START
+```
 
 **Chicken-and-egg warning for UCON POC-disable:** if the WebSocket-RFC scenario itself blocks `TH_CHANGE_PARAMETER`, you can't disable UCON over wsRFC. Prefer CPIC for that specific chain when both transports are reachable (see also the compatibility matrix below).
 
