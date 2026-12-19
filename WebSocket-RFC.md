@@ -111,14 +111,17 @@ wsRFC has its **own** UCON scenario (SAP Help: *Unified Connectivity → WebSock
 | `SXPG_STEP_XPG_START` | `sapmap_rfc.py:8182` | **Authenticated OS-command execution — the FM that File Browser + OS Console use over wsRFC.** If you want those two capabilities working, this is the one you cannot skip |
 | `DEST_RFC_TCPIP_CREATE` | `sapmap_rfc.py:8074` | ⚠ Creates `SAPMAP_<SID>_GW` sapxpg destinations (auth RFC path to the GW chain) |
 | `DEST_RFC_TCPIP_DELETE` | `sapmap_rfc.py:7872` | Destination teardown counterpart |
-| `RFC_ABAP_INSTALL_AND_RUN` | `sap_tms_propagate.py:828, 1047, 1360, 1459, 1884`, `sap_tms_probe.py:1464` | ⚠ Writes & executes an ABAP report on the remote (TMS chain, SecStore mining). `TMS_MGR_*` and `SSFC_BASE64_ENCODE` run **inside** that report, below UCON's dispatcher gate — only the outer FM needs to be allowlisted |
-| `BAPI_XMI_LOGON` | `sap_tms_propagate.py:1085` | XBP interface session start |
+| `RFC_ABAP_INSTALL_AND_RUN` | `sap_tms_propagate.py:828, 1047, 1360, 1459, 1884`, `sap_tms_probe.py:1464`, `sap_http_via_dest.py:594` | ⚠ Writes & executes an ABAP report on the remote (TMS chain, SecStore mining, cert-auth destination probing). `TMS_MGR_*` and `SSFC_BASE64_ENCODE` run **inside** that report, below UCON's dispatcher gate — only the outer FM needs to be allowlisted. **Verified blocked over wsRFC on S4H / kernel 916 (2026-12-19)** — SecStore Method 1 and the cert-auth kernel-proxy probe (`call_via_destination`) both surface as `WebSocket closed by peer (code 1001)` when this FM is absent from the WebSocket-RFC scenario |
+| `/SAPDS/RFC_ABAP_INSTALL_RUN` | `sapmap_rfc.py:2669, 2825, 3241, 3253, 3426` (probed), `sapmap_secstore.py:1445, 1529` | ⚠ SAP Data Services variant of `RFC_ABAP_INSTALL_AND_RUN`. SAPMAP's `_run_abap_program` probes `RFC_ABAP_INSTALL_AND_RUN` first and falls through to this one — on S4H / kernel 916 the fallback succeeded (SecStore Method 3) where the classic form was UCON-blocked. Whitelist both for maximum resilience |
+| `BAPI_XMI_LOGON` | `sap_tms_propagate.py:1085`, `sapmap_rfc.py:5182` | XBP interface session start (TMS propagation **and** RSRFCCHK destination retrieval) |
 | `BAPI_XMI_LOGOFF` | `sap_tms_propagate.py:1310`, `sapmap_rfc.py:5295` | XBP interface session end |
-| `BAPI_XBP_JOB_OPEN` | `sap_tms_propagate.py:1099` | Create a batch job |
-| `BAPI_XBP_JOB_ADD_ABAP_STEP` | `sap_tms_propagate.py:1112`, `poc_remote_abap_exec.py:102` | Add an ABAP step (`RSBDCOS0`, `ARFC_*`) |
-| `BAPI_XBP_JOB_START_IMMEDIATELY` | `sap_tms_propagate.py:1127` | Fire the batch job |
-| `BAPI_XBP_JOB_STATUS_GET` | `sap_tms_propagate.py:1144` | Poll completion |
-| `BAPI_XBP_JOB_JOBLOG_READ` | `sap_tms_propagate.py:1169` | Read job log output |
+| `BAPI_XBP_JOB_OPEN` | `sap_tms_propagate.py:1099`, `sapmap_rfc.py:5201` | Create a batch job |
+| `BAPI_XBP_JOB_ADD_ABAP_STEP` | `sap_tms_propagate.py:1112`, `poc_remote_abap_exec.py:102`, `sapmap_rfc.py:5212` | Add an ABAP step (`RSBDCOS0`, `ARFC_*`, `RSRFCCHK`) |
+| `BAPI_XBP_JOB_CLOSE` | `sapmap_rfc.py:5221` | Close the batch job before dispatching. **Missed in earlier allowlists** — surfaced in the S4H / kernel 916 operator log (2026-12-19) where RSRFCCHK destination retrieval hit `UCON RFC Rejected; CPROG:PYTHON DEST:s4hanadev_S4H_00` after `BAPI_XMI_LOGON` succeeded |
+| `BAPI_XBP_JOB_START_IMMEDIATELY` | `sap_tms_propagate.py:1127`, `sapmap_rfc.py:5229` | Fire the batch job |
+| `BAPI_XBP_JOB_STATUS_GET` | `sap_tms_propagate.py:1144`, `sapmap_rfc.py:5240` | Poll completion |
+| `BAPI_XBP_JOB_JOBLOG_READ` | `sap_tms_propagate.py:1169` | Read job runtime log (TMS propagation — parses the `RESULT_SUBRC` line) |
+| `BAPI_XBP_JOB_SPOOLLIST_READ` | `sapmap_rfc.py:5266` | Read the batch job's spool output. **Missed in earlier allowlists** — without it, the RSRFCCHK destination-retrieval flow finishes the job but can't read what the job printed, so SAPMAP silently falls through to the `RFC_READ_TABLE` RFCDES fallback instead of the authoritative RSRFCCHK parse |
 | `TH_POPUP` | `sap_ransapware.py:293` | Push SAPGUI popup (ransapware demo) |
 | `TH_CHANGE_PARAMETER` | `sapmap_evasion_baseline.py:680` | ⚠ Dynamic profile-parameter mutation (Tier-3 evasion) |
 
@@ -134,7 +137,7 @@ wsRFC has its **own** UCON scenario (SAP Help: *Unified Connectivity → WebSock
 
 ### Paste-ready flat list for UCONCOCKPIT
 
-Every FM from the five groups above, sorted alphabetically — paste into `SAP_UCON_TRANSACTIONS` / *Phase 2* add-list (`/SDF/RFC_CHECK` sorts under `S` here because the leading slash follows sort order in most UCON screens):
+Every FM from the five groups above, sorted alphabetically — paste into `SAP_UCON_TRANSACTIONS` / *Phase 2* add-list. Leading-slash FMs (`/SAPDS/RFC_ABAP_INSTALL_RUN`, `/SDF/RFC_CHECK`) sort under `S` here because the leading slash follows sort order in most UCON screens; in `SAP_UCON_TRANSACTIONS` itself they appear in the raw lexical position (`/S…`) — add them exactly as written below and the UI will accept either form:
 
 ```
 BAPI_COMPANY_GETLIST
@@ -147,8 +150,10 @@ BAPI_USER_GET_DETAIL
 BAPI_USER_PROFILES_ASSIGN
 BAPI_USER_UNLOCK
 BAPI_XBP_JOB_ADD_ABAP_STEP
+BAPI_XBP_JOB_CLOSE
 BAPI_XBP_JOB_JOBLOG_READ
 BAPI_XBP_JOB_OPEN
+BAPI_XBP_JOB_SPOOLLIST_READ
 BAPI_XBP_JOB_START_IMMEDIATELY
 BAPI_XBP_JOB_STATUS_GET
 BAPI_XMI_LOGOFF
@@ -177,6 +182,7 @@ RSAU_API_SET_PROFILE
 RSAU_GET_AUDIT_CONFIG
 RSAU_UPD_AUDIT_CONFIG
 RSPO_R_SAPGPARAM
+/SAPDS/RFC_ABAP_INSTALL_RUN
 /SDF/RFC_CHECK
 STFC_CONNECTION
 SUSR_SUIM_API_RSUSR050_USER
@@ -219,6 +225,19 @@ SXPG_STEP_XPG_START
 ```
 
 **Chicken-and-egg warning for UCON POC-disable:** if the WebSocket-RFC scenario itself blocks `TH_CHANGE_PARAMETER`, you can't disable UCON over wsRFC. Prefer CPIC for that specific chain when both transports are reachable (see also the compatibility matrix below).
+
+### Field-verified incident log — S4H / kernel 916 (2026-12-19)
+
+A full post-exploit cascade on a kernel-916 S4H with wsRFC + UCON (classic CPIC scenario populated, WebSocket-RFC scenario sparse) surfaced exactly which chains break and which have working fallbacks. Use this as the operator's reference for "what will degrade silently if I skip these FMs":
+
+| Capability | FM blocked | Fallback that kicked in | Operator impact |
+|---|---|---|---|
+| SecStore Method 1 (SSFS via ABAP) | `RFC_ABAP_INSTALL_AND_RUN` | Method 2 (SXPG OS read) → Method 3 (`/SAPDS/RFC_ABAP_INSTALL_RUN`) succeeded | **Full recovery** — SecStore decrypted, 54 RFC destination passwords harvested |
+| RFC connection retrieval (RSRFCCHK) | `BAPI_XBP_JOB_OPEN` (post-`BAPI_XMI_LOGON`) | `RFC_READ_TABLE` on RFCDES → 45 connections recovered | **Full recovery** — connection graph complete |
+| Cert-auth destination probing (`call_via_destination` → kernel-proxy GET) | `FUNCTION_EXISTS` + `RFC_ABAP_INSTALL_AND_RUN` | **None** — the probe is 100% ABAP-based | **Hard break** — 6 cert-auth destinations all surfaced as `WebSocket closed by peer (code 1001)`, zero visibility into mTLS trust posture |
+| Gateway SAPXPG bind/reverse shell | not UCON-gated (NI protocol, not RFC) | n/a | **Works unchanged** — all 17 chunks of Copy Fail LPE delivered, root obtained |
+
+**Takeaway:** the SecStore and RFCDES chains will always recover from an incomplete wsRFC UCON allowlist because SAPMAP carries multi-method fallback chains. The cert-auth kernel-proxy probe does not — it has exactly one path (`_run_abap_program` which requires `FUNCTION_EXISTS` + one of the two INSTALL_AND_RUN variants). If you populate only the 17-FM minimum-viable list and don't add `RFC_ABAP_INSTALL_AND_RUN` + `/SAPDS/RFC_ABAP_INSTALL_RUN` + `FUNCTION_EXISTS`, cert-auth trust evaluation will come back empty and look like a clean posture when it isn't.
 
 ### Diagnosing a wsRFC failure in two steps
 
