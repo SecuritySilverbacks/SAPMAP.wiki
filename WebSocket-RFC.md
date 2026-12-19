@@ -12,6 +12,89 @@ SAPMAP ships **pre-authentication detection** of this capability. Authenticated 
 
 A system that exposes `/sap/bc/rfc` is reachable for RFC **even when the classic 33NN gateway port is firewalled** — which is the *common* corporate deployment, where ICM HTTPS is published through a reverse proxy but the raw gateway port is not. SAPMAP flagging a wsRFC endpoint on an otherwise-unreachable system means the operator has a transport that trusted-RFC and SAProuter scans would never surface.
 
+## Operator prerequisites
+
+Pre-auth **detection** (the HTTP Upgrade probe) runs on every scan with zero configuration — it ships a verdict on every ICM-bearing node and needs nothing on the target side. But before authenticated wsRFC calls (Test Connection, capability analyser, SXPG via OS Console / File Browser, LPE, user creation, …) actually work, three gates all have to be open:
+
+### 1. SAPMAP side — opt the node into wsRFC
+
+By default (as of PR #323) SAPMAP routes every authenticated call over classic CPIC on the 33NN gateway, even on nodes where the wsRFC probe reports `confirmed_wsrfc`. To flip a specific node onto wsRFC:
+
+- **Right-click the node → *Enable wsRFC for this host***
+- Or REST: `POST /api/node/<SID>/set_wsrfc_override` with `wsrfc_opt_in=true`
+
+When wsRFC is live the status bar logs `WSRFC transport active (endpoint=wss://…/sap/bc/rfc)` on every call. To pin a host back on classic CPIC permanently, right-click → *Disable wsRFC for this host* instead (`wsrfc_disabled=true`); the two flags are mutually exclusive (PR #324).
+
+### 2. TLS — accept the ICM cert
+
+Production ICM certs are chained to a public CA and verify out of the box. **Lab and dev systems** usually serve a self-signed cert on the ICM HTTPS port, which the Python `ssl` module rejects by default. When that happens the Test Connection modal fails with a TLS handshake error (not an RFC error). To bypass cert validation on a specific lab node:
+
+- **Right-click the node → *Set wsRFC TLS Verify → False*** — the status bar logs `wsRFC TLS verify set to False ⚠ INSECURE — only for lab self-signed certs` so the operator sees the downgrade in the session log.
+- Or REST: `POST /api/node/<SID>/set_wsrfc_override` with `wsrfc_tls_verify=false`
+
+SAPMAP **never** auto-downgrades TLS — the same principle as memory [`btp_tls_certifi_238`](https://github.com/SecuritySilverbacks/SAPMAP/pull/239) for BTP. The operator has to flip the switch per-node and SAPMAP logs the downgrade on every subsequent wsRFC call.
+
+### 3. Server side — the three SAP-side prerequisites
+
+#### 3a. Profile parameter `rfc/websocket/external_active = 1`
+
+The kernel refuses wsRFC sign-ons for external callers unless this is set to `1`. Common lab default on new installs is `2` (restricted), which lets RFC_PING succeed but rejects authenticated logons with `Name or password is incorrect (repeat logon)` — even with correct credentials. Set it in the instance profile (RZ11 for a dynamic change, or the profile file for a persistent one) and restart the ICM.
+
+| Value | Meaning |
+|---|---|
+| `0` | wsRFC disabled entirely |
+| `1` | wsRFC enabled for external clients ← **required for SAPMAP** |
+| `2` | wsRFC enabled but restricted (fails authenticated logon from external callers) |
+
+#### 3b. ICF node `/sap/bc/rfc` active
+
+Via SICF, ensure the `/default_host/sap/bc/rfc` service node is active. If it is not, the probe already reports `icf_node_disabled` (HTTP 404 with `x-sap-icm-err-id`) and you have a crisp operator action.
+
+#### 3c. UCON **WebSocket RFC** scenario — populate the FM allowlist
+
+wsRFC has its **own** UCON scenario (SAP Help: *Unified Connectivity → WebSocket RFC scenario*), **separate** from the classic CPIC-RFC scenario. An FM whitelisted on the CPIC scenario is **blocked** over wsRFC until it is explicitly added to the WebSocket-RFC scenario. If you only populated the CPIC scenario, every SAPMAP authenticated-wsRFC call will fail with either:
+
+- a `UCON RFC Rejected; CPROG:PYTHON DEST:<dest> PARTNER:<host>` ABAP exception surfaced as a soft error, or
+- a `WebSocket closed by peer (code 1001)` transport error (the kernel can also drop the WS session after rejecting an FM — same root cause, different surface).
+
+**Minimum allowlist** — SAPMAP's wsRFC paths against ABAP Platform 2025 / kernel 916 need all of these to succeed (`SAP_UCON_TRANSACTIONS` → *Phase 2* → add FM):
+
+| FM | Why SAPMAP needs it over wsRFC |
+|---|---|
+| `RFC_PING` | Liveness check / connection test (universally allowed, but UCON-explicit is cleanest) |
+| `RFC_GET_FUNCTION_INTERFACE` | saprfclib's metadata chain: learn the parameter list of every uncached FM before marshalling the real call |
+| `RFC_GET_STRUCTURE_DEFINITION` | saprfclib's metadata chain: learn the layout of every structure/table the FM references (`TAB512`, `RFCCBWHITELIST_TAB`, `RFCSNCPARA`, …). **The most commonly-forgotten one** — Test Connection passes and Scan All reports success, but the first real call fails because UCON blocks the structure lookup rather than the target FM itself |
+| `RFC_METADATA_GET` | Newer consolidated metadata path on recent kernels; saprfclib may fall back to it when `RFC_GET_FUNCTION_INTERFACE` returns unknown DDIC types |
+| `DDIF_FIELDINFO_GET` | DDIC field-info lookups (used by SAPMAP's OA2C mining and defensively by saprfclib for unknown types) |
+| `STFC_CONNECTION` | Authenticated hello (used by some SAPMAP probes as an auth-probe that also carries codepage negotiation) |
+| `BAPI_TRANSACTION_COMMIT`, `BAPI_TRANSACTION_ROLLBACK` | Required when SAPMAP calls any BAPI transactionally (user creation, destination management) |
+
+**Plus every FM SAPMAP actually invokes** for the specific capability you plan to use over wsRFC. The common ones:
+
+| Capability | Target FMs |
+|---|---|
+| OS Console / File Browser / autopwn SXPG | `SXPG_STEP_XPG_START`, `DEST_RFC_TCPIP_CREATE`, `RFCDEST_ADD`, `RFC_READ_TABLE` (for `RFCDES` reads) |
+| Capability analyser / user enumeration | `RFC_READ_TABLE` (reads `AGR_USERS`, `UST04`, `USR02`, …), `SUSR_USER_LIST_USERS_SELECT` |
+| User creation (SAPMAP00) | `BAPI_USER_CREATE1`, `BAPI_USER_PROFILES_ASSIGN`, `BAPI_USER_CHANGE`, `BAPI_USER_UNLOCK`, `SUSR_SETUP_ANALYZE` |
+| DDIC / SecStore mining | `DDIF_FIELDINFO_GET`, `RFC_READ_TABLE`, `RFC_ABAP_INSTALL_AND_RUN` (if generic report execution is in scope) |
+| Kernel-param / OPSEC mutation (Tier-3) | `TH_GET_PARAMETER`, `TH_CHANGE_PARAMETER`, `RSAU_GET_AUDIT_CONFIG`, `RSAU_UPD_AUDIT_CONFIG`, `RSAU_API_SET_PROFILE`, `FUNCTION_EXISTS` |
+
+**Chicken-and-egg warning for UCON POC-disable:** if the WebSocket-RFC scenario itself blocks `TH_CHANGE_PARAMETER`, you can't disable UCON over wsRFC. Prefer CPIC for that specific chain when both transports are reachable (see also the compatibility matrix below).
+
+### Diagnosing a wsRFC failure in two steps
+
+1. **Capture a wire trace** (saprfclib ≥ 0.2.5 instruments wsRFC — earlier releases produced header-only trace files):
+
+   ```bash
+   export SAPMAP_SAPRFCLIB_TRACE=/tmp/sapmap_traces
+   mkdir -p /tmp/sapmap_traces
+   # then repro the failure in SAPMAP; one .trc file lands per RFC connection
+   ```
+
+   The trace contains full RFC payload in both directions with passwords (tag `0x0117`) and logon tickets (`0x0670`) zeroed by saprfclib 0.2.4+.
+
+2. **Grep the trace for `UCON`** — the kernel's rejection message (`UCON RFC Rejected; CPROG:PYTHON DEST:<dest> PARTNER:<host>`) is sent **in the response payload** of the first FM the scenario blocks. The FM name immediately before that frame tells you what to add to the scenario. The `CPROG:PYTHON` suffix is saprfclib identifying itself — if your UCON setup also filters by client program name, that's the identifier to whitelist.
+
 The classifier verdicts are:
 
 | Verdict | Meaning |
